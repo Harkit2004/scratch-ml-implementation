@@ -2,17 +2,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 from numpy.typing import NDArray
 
-nn_architecture: list[dict[str, str | int]] = [
-    {"input_dims": 30, "output_dims": 3, "activation": "tanh"},
-    {"input_dims": 3, "output_dims": 6, "activation": "tanh"},
-    {"input_dims": 6, "output_dims": 3, "activation": "softmax"},
-]
-
-# (1, 30) . (30, 3) => (1, 3) . (3, 6) => (1, 6) . (6, 3) => (1, 3)
-
-# weights per layer = [[input1_n1w, input1_n2w, input1_n3w...], [input2_n1w, input2_n2w, input2_n3w...]...]
-# bias per layer = [[b1, b2, b3, ...]]
-
 # activation functions + activation function derivatives
 def tanh(z: NDArray):
 	return np.tanh(z)
@@ -39,16 +28,20 @@ def derivative_relu(z_curr: NDArray, dA):
 	val[z_curr <= 0] = 0
 	return val
 
+# Jacobian construction not needed ever, the softmax only work with vector outputs
+# def derivative_softmax(z_curr: NDArray, dA):
+# 	div = np.sum(np.exp(z_curr))
+# 	dS: list = []
+# 	for idx, logit in enumerate(z_curr.flatten()):
+# 		si = np.exp(logit) / div
+# 		# si * (1 - si) + SUM(-si * sj)
+# 		all_sj = np.exp(np.delete(z_curr.flatten(), idx)) / div
+# 		dSi = np.insert(((-si) * all_sj), idx, si * (1 - si))
+# 		dS.append(dSi)
+# 	return np.array(dS)
+
 def derivative_softmax(z_curr: NDArray, dA):
-	div = np.sum(np.exp(z_curr))
-	dS: list = []
-	for idx, logit in enumerate(z_curr.flatten()):
-		si = np.exp(logit) / div
-		# si * (1 - si) + SUM(-si * sj)
-		all_sj = np.exp(np.delete(z_curr.flatten(), idx)) / div
-		dSi = np.insert(((-si) * all_sj), idx, si * (1 - si))
-		dS.append(dSi)
-	return np.array(dS)
+	return softmax(z_curr) * (dA - np.sum(dA * softmax(z_curr)))
 
 # single layer forward pass
 def single_layer_forward_pass(x, weight, bias, function_type):
@@ -213,3 +206,14 @@ def loss_function_derivative(y, y_hat, loss_function):
 	if loss_function == mae_loss:
 		return mae_loss_derivative(y, y_hat)
 	exit("Unsupported loss function")
+
+nn_architecture: list[dict[str, str | int]] = [
+    {"input_dims": 30, "output_dims": 3, "activation": "tanh"},
+    {"input_dims": 3, "output_dims": 6, "activation": "tanh"},
+    {"input_dims": 6, "output_dims": 3, "activation": "softmax"},
+]
+
+# (1, 30) . (30, 3) => (1, 3) . (3, 6) => (1, 6) . (6, 3) => (1, 3)
+
+# weights per layer = [[input1_n1w, input1_n2w, input1_n3w...], [input2_n1w, input2_n2w, input2_n3w...]...]
+# bias per layer = [[b1, b2, b3, ...]])
