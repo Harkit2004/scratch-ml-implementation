@@ -1,7 +1,7 @@
 import numpy as np
 from enum import Enum
-import matplotlib.pyplot as plt
-from typing import Tuple
+from typing import Tuple, Any
+import pickle
 
 class ActivationFunction(Enum):
     RELU = 1
@@ -237,13 +237,13 @@ def update_layers(layers: list[Layer], learning_rate: float):
         )
     return new_layers
 
-def train(x: Matrix, y: Matrix, arch: list[LayerArch], loss_fun: LossFunction, batch: int, learning_rate: float = 0.001, epochs: int = 10, seed: int = 42):
+def train(x: Matrix, y: Matrix, arch: list[LayerArch], loss_fun: LossFunction, batch: int, learning_rate: float = 0.001, epochs: int = 10, seed: int = 42) -> Tuple[list[Layer], list[float]]:
     rng = np.random.default_rng(seed)
     permutation = rng.permutation(len(x))
-    x_shuffled: Matrix = x[permutation]
-    y_shuffled: Matrix = y[permutation]
+    x_shuffled: Matrix = np.asarray(x)[permutation]
+    y_shuffled: Matrix = np.asarray(y)[permutation]
     layers: list[Layer] = init_layer(arch)
-    errors = []
+    errors: list[float] = []
     for _ in range(0, epochs):
         epoch_loss = 0.0
         batch_size = batch if batch > 0 else len(x_shuffled)
@@ -258,11 +258,35 @@ def train(x: Matrix, y: Matrix, arch: list[LayerArch], loss_fun: LossFunction, b
             epoch_loss += loss_function(y_batch, y_hat, loss_fun)
             batch_count += 1
         errors.append(epoch_loss / max(1, batch_count))
-    plt.plot(errors)
-    plt.show()
+    return layers, errors
 
-# (batch, 30) . (30, 3) => (batch, 3) . (3, 6) => (batch, 6) . (6, 3) => (batch, 3)
+def save_model(path: str, layers: list[Layer], arch: list[LayerArch], loss_fun: LossFunction, seed: int):
+    payload = {
+        "metadata": {
+            "architecture": [
+                {
+                    "input_dims": layer.input_dims,
+                    "output_dims": layer.output_dims,
+                    "activation_function": layer.activation_function.name,
+                }
+                for layer in arch
+            ],
+            "loss_function": loss_fun.name,
+            "seed": seed,
+        },
+        "layers": layers,
+    }
 
-architecture: list[LayerArch] = [
+    with open(path, "wb") as f:
+        pickle.dump(payload, f)
 
-]
+def load_model(path: str) -> Tuple[list[Layer], dict[str, Any]]:
+    with open(path, "rb") as f:
+        payload = pickle.load(f)
+
+    try:
+        layers = list[Layer](payload["layers"])
+        metadata = dict[str, Any](payload["metadata"])
+    except:
+        exit("metadata and/or layers loading failed")
+    return layers, metadata
